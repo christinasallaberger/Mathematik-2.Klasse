@@ -199,8 +199,7 @@ body.padon .wrap{padding-bottom:20rem}
     <section id="exCard"></section>
 
     <details class="info" id="howto" open>
-      <summary>Zusammenfassung – schreib sie in dein Heft!</summary>
-      <p class="copy">✏️ <b>Schreib diese Zusammenfassung mit dem Beispiel ordentlich in dein Heft ab.</b></p>
+      <summary>Zusammenfassung</summary>
       <p><b>ggT</b> = größter gemeinsamer Teiler: die größte Zahl, durch die <b>alle</b> Zahlen teilbar sind.<br>
          <b>kgV</b> = kleinstes gemeinsames Vielfaches: die kleinste Zahl, die durch <b>alle</b> Zahlen teilbar ist.</p>
       <p><b>1.</b> Zerlege jede Zahl in Primfaktoren: Teile Schritt für Schritt durch die kleinste passende Primzahl (2, 3, 5, 7, 11 …), bis links 1 steht.</p>
@@ -446,13 +445,31 @@ function card(e,s,title,body,doneTxt){
 }
 const marked=(e,t,k)=>e.step>2&&e.d.want!=='kgv'&&e.marks[t][k];
 
-function renderEx(focus){
+function curG(){return G;}
+/* Wiederholung: Lösung angesehen oder 2+ Fehler → dasselbe Beispiel (gleiche Zahlen) kommt am Schluss einmal wieder */
+const _newExOrig=newEx;newEx=function(...a){const e=_newExOrig(...a);try{Object.defineProperty(e,'_args',{value:a,enumerable:false,writable:true});}catch(x){}return e;};
+function repClone(o,m){m=m||new WeakMap();if(o===null||typeof o!=='object')return o;if(typeof Node!=='undefined'&&o instanceof Node)return undefined;if(m.has(o))return m.get(o);
+  let c;if(Array.isArray(o)){c=[];m.set(o,c);o.forEach((v,i)=>c[i]=repClone(v,m));return c;}
+  if(Object.getPrototypeOf(o)!==Object.prototype)return o;c={};m.set(o,c);for(const k in o){const v=repClone(o[k],m);if(v!==undefined)c[k]=v;}return c;}
+function repIsDone(e){return String(exStatus(e)).indexOf('done')===0;}
+function repKey(k){const g=curG();return (typeof level!=='undefined'?level:'')+'-'+(typeof mode!=='undefined'?mode:'')+'-'+(g.seed||0)+'-'+(g.round||0)+'-'+k;}
+function repStoreKey(){try{return STORE+'rep:'+normName(PUPIL||'');}catch(x){return 'rep:';}}
+function repDone(){try{return JSON.parse(localStorage.getItem(repStoreKey())||'[]');}catch(x){return [];}}
+function repMark(key){try{const a=repDone();if(!a.includes(key)){a.push(key);localStorage.setItem(repStoreKey(),JSON.stringify(a.slice(-400)));}}catch(x){}}
+function addRepeats(){const g=curG();if(!g||!g.ex)return;const done=repDone();
+  for(let k=0;k<N_EX&&k<g.ex.length;k++){const e=g.ex[k];if(!e||e.repQ||!repIsDone(e))continue;
+    if(e.shown||e.err>=2){e.repQ=true;if(done.includes(repKey(k)))continue;
+      const r=e._args?newEx(...e._args):newEx(e.t||e.data||e.d);
+      for(const p in e){if(!(p in r)&&p!=='repQ')r[p]=repClone(e[p]);}r.rep=true;r.of=k;g.ex.push(r);}}
+  g.ex.forEach(e=>{if(e.rep&&repIsDone(e))repMark(repKey(e.of));});if(g.cur>=g.ex.length)g.cur=0;}
+function repRow(e){return '<tr'+(e.shown?' class="seenrow shown"':'')+'><td><b>🔁 '+(e.of+1)+')</b> Wiederholung von Beispiel '+(e.of+1)+' (gleiche Zahlen)</td><td colspan="9">'+(!repIsDone(e)?'noch offen':e.shown?'👁 Lösung angesehen':!e.err?'✓ beim 1. Versuch':'✓ mit Fehlern')+' · Fehlversuche: '+e.err+'</td></tr>';}
+function renderEx(focus){addRepeats();
   const e=curEx(),d=e.d,cur=G.cur,allDone=G.ex.every(x=>x.step===DONE);
   let h='<div class="nav"><button type="button" class="ghost" data-act="prev" aria-label="Vorheriges Beispiel"'+(cur===0?' disabled':'')+'>◀</button>'+
-    '<div class="dots" role="group" aria-label="Beispiele">'+G.ex.map((x,k)=>'<button type="button" class="dot '+exStatus(x)+(k===cur?' cur':'')+'" data-go="'+k+'" aria-label="Beispiel '+(k+1)+'"'+(k===cur?' aria-current="true"':'')+'>'+(k+1)+(x.d.kind==='text'?' 📝':'')+'</button>').join('')+'</div>'+
-    '<button type="button" class="ghost" data-act="next" aria-label="Nächstes Beispiel"'+(cur===N_EX-1?' disabled':'')+'>▶</button>'+
+    '<div class="dots" role="group" aria-label="Beispiele">'+G.ex.map((x,k)=>'<button type="button" class="dot '+exStatus(x)+(k===cur?' cur':'')+'" data-go="'+k+'" aria-label="Beispiel '+(k+1)+'"'+(k===cur?' aria-current="true"':'')+'>'+(x.rep?'🔁'+(x.of+1):(k+1))+(x.d.kind==='text'?' 📝':'')+'</button>').join('')+'</div>'+
+    '<button type="button" class="ghost" data-act="next" aria-label="Nächstes Beispiel"'+(cur===curG().ex.length-1?' disabled':'')+'>▶</button>'+
     '<span class="round">Runde '+G.round+'</span><button type="button" class="mini" data-act="newround">Neue Runde</button></div>';
-  h+='<div class="head"><span class="num">'+(cur+1)+'</span><h2>'+(d.kind==='text'?'Textaufgabe':'Bestimme ggT und kgV von '+nums(d))+'</h2></div>';
+  h+='<div class="head"><span class="num">'+(curG().ex[cur]&&curG().ex[cur].rep?'🔁 '+(curG().ex[cur].of+1):(cur+1))+'</span>'+(curG().ex[cur]&&curG().ex[cur].rep?'<span class="hint" style="margin:0 .5rem">Noch einmal – diesmal ohne Lösung!</span>':'')+'<h2>'+(d.kind==='text'?'Textaufgabe':'Bestimme ggT und kgV von '+nums(d))+'</h2></div>';
   if(d.kind==='text')h+='<p class="tasktext">'+d.text+'</p>';
 
   /* 0: ggT oder kgV? */
@@ -520,7 +537,7 @@ function renderEx(focus){
   h+='</div>';
 
   $('exCard').innerHTML=h;
-  $('score').textContent=G.ex.filter(x=>x.step===DONE).length+' von '+N_EX+' fertig';
+  $('score').textContent=G.ex.filter(x=>x.step===DONE&&!x.rep).length+' von '+N_EX+' fertig';
   if(window.padApply)window.padApply();
   if(focus){
     let f=null;
@@ -544,7 +561,7 @@ function updateSummary(){
   const sum=$('summary'),allDone=G.ex.every(e=>e.step===DONE);
   if(!summaryRequested){sum.hidden=true;return;}
   let T={done:0,first:0,shown:0,open:0,err:0},rows='';
-  G.ex.forEach((e,k)=>{const d=e.d;let st;
+  G.ex.forEach((e,k)=>{if(e.rep){try{if(!repIsDone(e)&&'open' in T)T.open++;}catch(x){}rows+=repRow(e);return;}const d=e.d;let st;
     if(e.step<DONE){st='offen';T.open++;}
     else{T.done++;if(e.shown){st='Lösung angesehen';T.shown++;}else if(!e.err){st='✓ beim 1. Versuch';T.first++;}else st='✓ richtig';}
     T.err+=e.err;
@@ -569,7 +586,7 @@ function updateSummary(){
 }
 
 /* ================= Bedienung ================= */
-function goTo(k){G.cur=Math.max(0,Math.min(N_EX-1,k));renderEx();$('exCard').scrollIntoView({behavior:'smooth',block:'start'});}
+function goTo(k){G.cur=Math.max(0,Math.min(curG().ex.length-1,k));renderEx();$('exCard').scrollIntoView({behavior:'smooth',block:'start'});}
 function newRound(){
   if(G.ex.some(e=>e.step<DONE)&&!confirm('Neue Runde starten? Alle Beispiele bekommen neue Zahlen, offene Beispiele gehen verloren.'))return;
   G.round=G.round>=100?1:G.round+1;makeRound();summaryRequested=false;renderEx();
@@ -628,8 +645,8 @@ function nameHash(n){let h=2166136261;for(const ch of normName(n)){h^=ch.codePoi
 function checkChar(s){let c=0;for(let k=0;k<s.length;k++)c=(c+(k+1)*ALPH.indexOf(s[k]))%ALPH.length;return ALPH[c];}
 function makeCode(){
   const F=[],f=(v,r)=>F.push([v,r]);
-  f(G.seed,65536);f(G.round-1,100);f(G.cur,N_EX);
-  G.ex.forEach(e=>f(e.step*8+Math.min(e.err,3)*2+(e.shown?1:0),48));
+  f(G.seed,65536);f(G.round-1,100);f(Math.min(G.cur,N_EX-1),N_EX);
+  G.ex.slice(0,N_EX).forEach(e=>f(e.step*8+Math.min(e.err,3)*2+(e.shown?1:0),48));
   f(nameHash(PUPIL),1024);
   let N=0n;for(let k=F.length-1;k>=0;k--)N=N*B(F[k][1])+B(F[k][0]);
   let s='';do{s=ALPH[Number(N%AL)]+s;N/=AL;}while(N>0n);
